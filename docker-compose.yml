@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: bookingyukk-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bookingyukk
+      POSTGRES_PASSWORD: bookingyukk123
+      POSTGRES_DB: bookingyukk
+    ports:
+      - "5433:5432"
+    volumes:
+      - bookingyukk_pgdata:/var/lib/postgresql/data
+
+volumes:
+  bookingyukk_pgdata:

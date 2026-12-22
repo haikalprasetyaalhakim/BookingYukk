@@ -1,0 +1,19 @@
+import { Elysia } from "elysia";
+import { cors } from "@elysiajs/cors";
+import { prisma } from "./db";
+
+const app = new Elysia()
+  .use(cors({ origin: "http://localhost:5173" }))
+  .get("/health", async ({ set }) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { status: "ok", database: "connected" };
+    } catch (error) {
+      console.error("Database health check gagal", error);
+      set.status = 503;
+      return { status: "error", database: "disconnected" };
+    }
+  })
+  .listen(3000);
+
+console.log(`BookingYukk API berjalan di http://localhost:${app.server?.port}`);
