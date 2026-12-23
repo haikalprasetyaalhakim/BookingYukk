@@ -5,6 +5,7 @@ import {
   loginUser,
   registerUser,
 } from "./service";
+import { requireAuth } from "./guard";
 
 export const authRoutes = new Elysia({ prefix: "/auth" })
   .onError(({ code, error, path, set }) => {
@@ -92,20 +93,14 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     },
   )
   .get("/me", async ({ cookie, set }) => {
-    const token = cookie.session?.value;
+    const auth = await requireAuth(cookie);
 
-    if (typeof token !== "string" || token.length === 0) {
-      set.status = 401;
-      return { message: "Belum login" };
+    if (!auth.ok) {
+      set.status = auth.status;
+      return { message: auth.message };
     }
 
-    const user = await getUserBySessionToken(token);
-
-    if (!user) {
-      return { message: "Sesi tidak valid" };
-    }
-
-    return { user };
+    return { user: auth.user };
   })
   .post("/logout", async ({ cookie }) => {
     const token = cookie.session?.value;
