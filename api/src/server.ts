@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { prisma } from "./db";
+import { authRoutes } from "./modules/auth";
 
 const app = new Elysia()
   .use(cors({ origin: "http://localhost:5173" }))
@@ -14,6 +15,7 @@ const app = new Elysia()
       return { status: "error", database: "disconnected" };
     }
   })
+  .use(authRoutes)
   .listen(3000);
 
 console.log(`BookingYukk API berjalan di http://localhost:${app.server?.port}`);
