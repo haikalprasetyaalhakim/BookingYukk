@@ -28,6 +28,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   sessions Session[]
+  venues   Venues[]
 
   @@map("users")
 }
@@ -41,4 +42,17 @@ model Session {
   createdAt DateTime @default(now())
 
   @@map("sessions")
+}
+
+model Venues {
+  id           String   @id @default(uuid())
+  name         String
+  city         String
+  pricePerHour Int
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("venues")
 }
