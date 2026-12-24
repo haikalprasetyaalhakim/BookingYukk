@@ -32,3 +32,24 @@ export async function requireAuth(cookie: CookieStore) {
     user,
   };
 }
+
+export async function requireVendor(
+  cookie: CookieStore,
+  forbiddenMessage: string,
+) {
+  const auth = await requireAuth(cookie);
+
+  if (!auth.ok) {
+    return auth;
+  }
+
+  if (auth.user.role !== "VENDOR") {
+    return {
+      ok: false as const,
+      status: 403 as const,
+      message: forbiddenMessage,
+    };
+  }
+
+  return auth;
+}

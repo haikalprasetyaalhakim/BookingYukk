@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { requireAuth } from "../auth/guard";
+import { requireAuth, requireVendor } from "../auth/guard";
 import {
   createVenue,
   deleteVenue,
@@ -29,16 +29,14 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
   .post(
     "/",
     async ({ body, set, cookie }) => {
-      const auth = await requireAuth(cookie);
+      const auth = await requireVendor(
+        cookie,
+        "Hanya vendor yang dapat menambahkan venue",
+      );
 
       if (!auth.ok) {
         set.status = auth.status;
         return { message: auth.message };
-      }
-
-      if (auth.user.role !== "VENDOR") {
-        set.status = 403;
-        return { message: "Hanya vendor yang dapat menambahkan venue" };
       }
 
       const result = await createVenue({
@@ -109,22 +107,20 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
   .patch(
     "/:id",
     async ({ params, body, cookie, set }) => {
-      const auth = await requireAuth(cookie);
+      const auth = await requireVendor(
+        cookie,
+        "Hanya vendor yang dapat mengubah venue",
+      );
 
       if (!auth.ok) {
         set.status = auth.status;
         return { message: auth.message };
       }
 
-      if (auth.user.role !== "VENDOR") {
-        set.status = 403;
-        return { message: "Hanya vendor yang dapat mengubah venue" };
-      }
-
       const result = await updateVenue({
+        ...body,
         id: params.id,
         ownerId: auth.user.id,
-        ...body,
       });
 
       if (!result.ok) {
@@ -171,16 +167,14 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
   .delete(
     "/:id",
     async ({ params, cookie, set }) => {
-      const auth = await requireAuth(cookie);
+      const auth = await requireVendor(
+        cookie,
+        "Hanya vendor yang dapat menghapus venue",
+      );
 
       if (!auth.ok) {
         set.status = auth.status;
         return { message: auth.message };
-      }
-
-      if (auth.user.role !== "VENDOR") {
-        set.status = 403;
-        return { message: "Hanya vendor yang dapat menghapus venue" };
       }
 
       const result = await deleteVenue({
