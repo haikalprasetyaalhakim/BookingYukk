@@ -4,7 +4,6 @@ const venueSelect = {
   id: true,
   name: true,
   city: true,
-  pricePerHour: true,
   createdAt: true,
   owner: {
     select: {
@@ -26,16 +25,10 @@ function isValidPrice(price: number): boolean {
 type CreateVenueInput = {
   name: string;
   city: string;
-  pricePerHour: number;
   ownerId: string;
 };
 
-export async function createVenue({
-  name,
-  city,
-  ownerId,
-  pricePerHour,
-}: CreateVenueInput) {
+export async function createVenue({ name, city, ownerId }: CreateVenueInput) {
   const trimmedName = normalizedVenueText(name);
   if (!trimmedName) {
     return { ok: false as const, reason: "INVALID_NAME" as const };
@@ -46,15 +39,10 @@ export async function createVenue({
     return { ok: false as const, reason: "INVALID_CITY" as const };
   }
 
-  if (!isValidPrice(pricePerHour)) {
-    return { ok: false as const, reason: "INVALID_PRICE" as const };
-  }
-
   const venue = await prisma.venues.create({
     data: {
       name: trimmedName,
       city: trimmedCity,
-      pricePerHour,
       ownerId,
     },
     select: venueSelect,
@@ -90,7 +78,6 @@ export async function getVenueById(id: string) {
     select: {
       name: true,
       city: true,
-      pricePerHour: true,
       createdAt: true,
       owner: {
         select: {
@@ -107,7 +94,6 @@ type UpdateVenueInput = {
   ownerId: string;
   name?: string;
   city?: string;
-  pricePerHour?: number;
 };
 
 export async function updateVenue({
@@ -115,7 +101,6 @@ export async function updateVenue({
   ownerId,
   city,
   name,
-  pricePerHour,
 }: UpdateVenueInput) {
   const existing = await prisma.venues.findUnique({
     where: { id },
@@ -132,7 +117,6 @@ export async function updateVenue({
   const data: {
     name?: string;
     city?: string;
-    pricePerHour?: number;
   } = {};
 
   if (name !== undefined) {
@@ -149,13 +133,6 @@ export async function updateVenue({
       return { ok: false as const, reason: "INVALID_CITY" as const };
     }
     data.city = trimmedCity;
-  }
-
-  if (pricePerHour !== undefined) {
-    if (!isValidPrice(pricePerHour)) {
-      return { ok: false as const, reason: "INVALID_PRICE" as const };
-    }
-    data.pricePerHour = pricePerHour;
   }
 
   const venue = await prisma.venues.update({
