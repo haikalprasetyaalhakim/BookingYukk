@@ -45,14 +45,26 @@ model Session {
 }
 
 model Venues {
+  id        String   @id @default(uuid())
+  name      String
+  city      String
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  courts    Court[]
+
+  @@map("venues")
+}
+
+model Court {
   id           String   @id @default(uuid())
   name         String
-  city         String
   pricePerHour Int
-  ownerId      String
-  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  venueId      String
+  venue        Venues   @relation(fields: [venueId], references: [id], onDelete: Restrict)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@map("venues")
+  @@map("courts")
 }

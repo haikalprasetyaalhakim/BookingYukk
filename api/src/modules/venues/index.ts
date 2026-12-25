@@ -42,7 +42,6 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
       const result = await createVenue({
         name: body.name,
         city: body.city,
-        pricePerHour: body.pricePerHour,
         ownerId: auth.user.id,
       });
 
@@ -53,11 +52,7 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
           return { message: "Name venue minimal 2 karakter" };
         }
 
-        if (result.reason === "INVALID_CITY") {
-          return { message: "Nama kota minimal 2 karakter" };
-        }
-
-        return { message: "Harga per jam harus bilangan lebih dari 0" };
+        return { message: "Nama kota minimal 2 karakter" };
       }
 
       set.status = 201;
@@ -70,7 +65,6 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
       body: t.Object({
         name: t.String({ minLength: 2, maxLength: 100 }),
         city: t.String({ minLength: 2, maxLength: 100 }),
-        pricePerHour: t.Integer({ minimum: 1 }),
       }),
     },
   )
@@ -141,11 +135,7 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
           return { message: "Name venue minimal 2 karakter" };
         }
 
-        if (result.reason === "INVALID_CITY") {
-          return { message: "Nama kota minimal 2 karakter" };
-        }
-
-        return { message: "Harga per jam harus bilangan bulat lebih dari 0" };
+        return { message: "Nama kota minimal 2 karakter" };
       }
 
       return {
@@ -160,7 +150,6 @@ export const venuesRoutes = new Elysia({ prefix: "/venues" })
       body: t.Object({
         name: t.Optional(t.String({ minLength: 2, maxLength: 100 })),
         city: t.Optional(t.String({ minLength: 2, maxLength: 100 })),
-        pricePerHour: t.Optional(t.Integer({ minimum: 1 })),
       }),
     },
   )
