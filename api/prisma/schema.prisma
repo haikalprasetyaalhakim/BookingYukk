@@ -29,6 +29,7 @@ model User {
 
   sessions Session[]
   venues   Venues[]
+  bookings Booking[]
 
   @@map("users")
 }
@@ -66,5 +67,28 @@ model Court {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  bookings Booking[]
+
   @@map("courts")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courtId    String
+  court      Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  startTime  DateTime
+  endTime    DateTime
+  totalPrice Int
+  status     BookingStatus @default(CONFIRMED)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("bookings")
 }

@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { authRoutes } from "./modules/auth";
 import { venuesRoutes } from "./modules/venues";
 import { courtsRoutes } from "./modules/courts";
+import { bookingsRoutes } from "./modules/bookings";
 
 const app = new Elysia()
   .use(cors({ origin: "http://localhost:5173" }))
@@ -20,6 +21,7 @@ const app = new Elysia()
   .use(authRoutes)
   .use(venuesRoutes)
   .use(courtsRoutes)
+  .use(bookingsRoutes)
   .listen(3000);
 
 console.log(`BookingYukk API berjalan di http://localhost:${app.server?.port}`);
