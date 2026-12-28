@@ -87,7 +87,9 @@ export async function createBooking({
     const conflict = await tx.booking.findFirst({
       where: {
         courtId: court.id,
-        status: "CONFIRMED",
+        status: {
+          in: ["PENDING_PAYMENT", "CONFIRMED"],
+        },
         startTime: { lt: end },
         endTime: { gt: start },
       },
