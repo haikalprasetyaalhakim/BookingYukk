@@ -73,6 +73,7 @@ model Court {
 }
 
 enum BookingStatus {
+  PENDING_PAYMENT
   CONFIRMED
   CANCELLED
 }
@@ -86,9 +87,31 @@ model Booking {
   startTime  DateTime
   endTime    DateTime
   totalPrice Int
-  status     BookingStatus @default(CONFIRMED)
+  status     BookingStatus @default(PENDING_PAYMENT)
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
+  payments Payment[]
+
   @@map("bookings")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model Payment {
+  id         String        @id @default(uuid())
+  bookingId  String
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  amount     Int
+  status     PaymentStatus @default(PENDING)
+  externalId String        @unique
+  paidAt     DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("payments")
 }

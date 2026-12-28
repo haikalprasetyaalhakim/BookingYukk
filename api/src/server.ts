@@ -5,6 +5,7 @@ import { authRoutes } from "./modules/auth";
 import { venuesRoutes } from "./modules/venues";
 import { courtsRoutes } from "./modules/courts";
 import { bookingsRoutes } from "./modules/bookings";
+import { paymentsRoutes } from "./modules/payments";
 
 const app = new Elysia()
   .use(cors({ origin: "http://localhost:5173" }))
@@ -22,6 +23,7 @@ const app = new Elysia()
   .use(venuesRoutes)
   .use(courtsRoutes)
   .use(bookingsRoutes)
+  .use(paymentsRoutes)
   .listen(3000);
 
 console.log(`BookingYukk API berjalan di http://localhost:${app.server?.port}`);
