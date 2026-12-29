@@ -48,6 +48,12 @@ export const bookingsRoutes = new Elysia({ prefix: "/bookings" })
           return { message: "Format waktu mulai atau selesai tidak valid" };
         }
 
+        if (result.reason === "NOT_WHOLE_HOUR") {
+          return {
+            message: "Waktu mulai dan selesai harus jam bulat (menit 00)",
+          };
+        }
+
         if (result.reason === "INVALID_TIME_RANGE") {
           return { message: "Waktu selesai harus setelah waktu mulai" };
         }
@@ -116,6 +122,11 @@ export const bookingsRoutes = new Elysia({ prefix: "/bookings" })
         set.status = 400;
         return { message: "Booking yang sudah dimulai tidak dapat dibatalkan" };
       }
+
+      return {
+        message: "Booking berhasil dibatalkan",
+        booking: result.booking,
+      };
     },
     {
       params: t.Object({
