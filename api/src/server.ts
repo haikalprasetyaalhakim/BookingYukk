@@ -8,7 +8,7 @@ import { bookingsRoutes } from "./modules/bookings";
 import { paymentsRoutes } from "./modules/payments";
 
 const app = new Elysia()
-  .use(cors({ origin: "http://localhost:5173" }))
+  .use(cors({ origin: "http://localhost:5173", credentials: true }))
   .get("/health", async ({ set }) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
