@@ -31,6 +31,19 @@ type CourtsResponse = {
   courts: Court[];
 };
 
+type UserRole = "CUSTOMER" | "VENDOR" | "ADMIN";
+
+type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+};
+
+type UserResponse = {
+  user: User;
+};
+
 function formatRupiah(amount: number): string {
   return `Rp${new Intl.NumberFormat("id-ID").format(amount)}`;
 }
@@ -44,8 +57,35 @@ export default function App() {
   const [courtsError, setCourtsError] = useState<string | null>(null);
   const [isLoadingCourts, setIsLoadingCourts] = useState<boolean>(false);
 
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  const [isLoginOpen, setIsLoginOpen] = useState<boolean>(false);
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState<string>("");
+  const [registerError, setRegisterError] = useState<string | null>(null);
+
   const selectedVenue =
     venues.find((venue) => venue.id === selectedVenueId) ?? null;
+
+  useEffect(() => {
+    async function getCurrentUser() {
+      const res = await fetch("http://localhost:3000/auth/me", {
+        credentials: "include",
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as UserResponse;
+        setCurrentUser(data.user);
+      }
+    }
+
+    getCurrentUser();
+  }, []);
 
   useEffect(() => {
     async function loadVenues() {
@@ -96,6 +136,94 @@ export default function App() {
     loadCourtsByVenueId();
   }, [selectedVenueId]);
 
+  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoginError(null);
+
+    try {
+      const res = await fetch("http://localhost:3000/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!res.ok) {
+        if (res.status === 401) {
+          setLoginError("Email atau password salah");
+          return;
+        }
+
+        if (res.status === 422) {
+          setLoginError("Email dan password wajib diisi.");
+          return;
+        }
+
+        throw new Error(`Login gagal: ${res.status}`);
+      }
+
+      const data = (await res.json()) as UserResponse;
+      setCurrentUser(data.user);
+      setIsLoginOpen(false);
+      setPassword("");
+    } catch (err) {
+      console.error("FAILED_TO_LOGIN", err);
+      setLoginError("Gagal login. Coba lagi.");
+    }
+  };
+
+  const handleRegister = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setRegisterError(null);
+
+    try {
+      const res = await fetch("http://localhost:3000/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      if (!res.ok) {
+        if (res.status === 422) {
+          setRegisterError(
+            "Input tidak valid. Name minimal 2 karakter, email valid, dan password minimal 8 karakter.",
+          );
+          return;
+        }
+
+        if (res.status === 400) {
+          setRegisterError("Nama minimal 2 karakter.");
+          return;
+        }
+
+        if (res.status === 409) {
+          setRegisterError("Email sudah terdaftar");
+          return;
+        }
+
+        throw new Error(`Register gagal: ${res.status}`);
+      }
+
+      setAuthMode("login");
+      setName("");
+      setPassword("");
+    } catch (err) {
+      console.error("FAILED_TO_REGISTER", err);
+      setRegisterError("Gagal register. Coba lagi");
+    }
+  };
+
+  const handleLogout = async () => {
+    const res = await fetch("http://localhost:3000/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    });
+
+    if (res.ok) {
+      setCurrentUser(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white text-black">
       <header className="border-b border-[#E5E5E5]">
@@ -123,13 +251,30 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-4">
-            <span className="text-[14px] font-medium text-black">Customer</span>
-            <button
-              type="button"
-              className="rounded-[2px] border border-[#E5E5E5] bg-white px-4 py-1.5 text-[13px] font-medium text-black hover:border-black"
-            >
-              Log out
-            </button>
+            {currentUser ? (
+              <>
+                <span className="text-[14px] font-medium text-black">
+                  {currentUser.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-[2px] border border-[#E5E5E5] bg-white px-4 py-1.5 text-[13px] font-medium text-black hover:border-black"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoginOpen(true);
+                }}
+                className="rounded-[2px] bg-black px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#111111]"
+              >
+                Log in
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -197,7 +342,7 @@ export default function App() {
                   key={venue.id}
                   type="button"
                   onClick={() => {
-                    setSelectedVenueId(venue.id);
+                    setSelectedVenueId((prev) => (!prev ? venue.id : null));
                   }}
                   className={`cursor-pointer overflow-hidden rounded-[2px] border text-left transition-colors duration-[120ms] ease-out ${
                     isSelected
@@ -340,6 +485,182 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {isLoginOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-[2px] border border-[#E5E5E5] bg-white p-8">
+            <div className="flex gap-6 border-b border-[#E5E5E5]">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setLoginError(null);
+                }}
+                className={`cursor-pointer pb-3 text-[14px] font-medium transition-colors duration-[120ms] ease-out ${
+                  authMode === "login"
+                    ? "border-b-2 border-black text-black"
+                    : "text-[#6B7280] hover:text-black"
+                }`}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("register");
+                  setRegisterError(null);
+                }}
+                className={`cursor-pointer pb-3 text-[14px] font-medium transition-colors duration-[120ms] ease-out ${
+                  authMode === "register"
+                    ? "border-b-2 border-black text-black"
+                    : "text-[#6B7280] hover:text-black"
+                }`}
+              >
+                Register
+              </button>
+            </div>
+
+            {authMode === "login" ? (
+              <form onSubmit={handleLogin} className="mt-6 space-y-4">
+                {loginError && (
+                  <p className="rounded-[2px] border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-2.5 text-[13px] text-black">
+                    {loginError}
+                  </p>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="login-email"
+                    className="block text-[13px] font-medium text-black"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1.5 w-full rounded-[2px] border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[14px] text-black focus:border-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-[13px] font-medium text-black"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1.5 w-full rounded-[2px] border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[14px] text-black focus:border-black focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginOpen(false);
+                      setLoginError(null);
+                    }}
+                    className="rounded-[2px] border border-[#E5E5E5] bg-white px-4 py-2.5 text-[14px] font-medium text-black hover:border-black"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-[2px] bg-black px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#111111]"
+                  >
+                    Log in
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleRegister} className="mt-6 space-y-4">
+                {registerError && (
+                  <p className="rounded-[2px] border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-2.5 text-[13px] text-black">
+                    {registerError}
+                  </p>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="register-name"
+                    className="block text-[13px] font-medium text-black"
+                  >
+                    Name
+                  </label>
+                  <input
+                    id="register-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                    }}
+                    className="mt-1.5 w-full rounded-[2px] border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[14px] text-black focus:border-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="register-email"
+                    className="block text-[13px] font-medium text-black"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="register-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1.5 w-full rounded-[2px] border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[14px] text-black focus:border-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="register-password"
+                    className="block text-[13px] font-medium text-black"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="register-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1.5 w-full rounded-[2px] border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[14px] text-black focus:border-black focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginOpen(false);
+                      setLoginError(null);
+                      setRegisterError(null);
+                    }}
+                    className="rounded-[2px] border border-[#E5E5E5] bg-white px-4 py-2.5 text-[14px] font-medium text-black hover:border-black"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-[2px] bg-black px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#111111]"
+                  >
+                    Register
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
