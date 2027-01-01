@@ -1,6 +1,7 @@
 import Elysia, { t } from "elysia";
+import { createHash } from "node:crypto";
 import { requireAuth } from "../auth/guard";
-import { createPayment, handlePaymentWebhook } from "./service";
+import { createPayment, updatePaymentStatusByExternalId } from "./service";
 
 export const paymentsRoutes = new Elysia({ prefix: "/payments" })
   .onError(({ code, error, set }) => {
@@ -43,14 +44,17 @@ export const paymentsRoutes = new Elysia({ prefix: "/payments" })
           };
         }
 
-        if (result.reason === "BOOKING_NOT_PAYABLE") {
-          set.status = 409;
-          return { message: "Booking tidak dalam status menunggu pembayaran" };
-        }
-
         set.status = 409;
         return {
           message: "Booking masih memiliki pembayaran yang sedang menunggu",
+        };
+      }
+
+      if (result.reused) {
+        set.status = 200;
+        return {
+          message: "Melanjutkan pembayaran yang sedang menunggu",
+          payment: result.payment,
         };
       }
 
@@ -67,13 +71,62 @@ export const paymentsRoutes = new Elysia({ prefix: "/payments" })
     },
   )
   .post(
-    "/webhook",
+    "/midtrans/webhook",
     async ({ body, set }) => {
-      const result = await handlePaymentWebhook(body);
+      const signatureServerKey = process.env.MIDTRANS_SIGNATURE_SERVER_KEY;
+      if (!signatureServerKey) {
+        set.status = 500;
+        return { message: "Konfigurasi payment gateway belum lengkap" };
+      }
+
+      const expectedSignature = createHash("sha512")
+        .update(
+          `${body.order_id}${body.status_code}${body.gross_amount}${signatureServerKey}`,
+        )
+        .digest("hex");
+
+      if (body.signature_key !== expectedSignature) {
+        set.status = 403;
+        return { message: "Signature tidak valid" };
+      }
+
+      let targetStatus: "PAID" | "FAILED" | null = null;
+
+      if (body.transaction_status === "settlement") {
+        targetStatus = "PAID";
+      } else if (
+        body.transaction_status === "expire" ||
+        body.transaction_status === "deny" ||
+        body.transaction_status === "cancel"
+      ) {
+        targetStatus = "FAILED";
+      }
+
+      if (!targetStatus) {
+        return { message: "Status diabaikan" };
+      }
+
+      const result = await updatePaymentStatusByExternalId(
+        body.order_id,
+        body.gross_amount,
+        targetStatus,
+      );
 
       if (!result.ok) {
+        if (result.reason === "AMOUNT_MISMATCH") {
+          set.status = 400;
+          return { message: "Nominal pembayaran tidak sesuai" };
+        }
+
         set.status = 404;
         return { message: "Pembayaran tidak ditemukan" };
+      }
+
+      if (result.alreadyProcessed) {
+        return {
+          message: "Pembyaran sudah pernah diproses",
+          payment: result.payment,
+        };
       }
 
       return {
@@ -83,8 +136,11 @@ export const paymentsRoutes = new Elysia({ prefix: "/payments" })
     },
     {
       body: t.Object({
-        externalId: t.String({ minLength: 1 }),
-        status: t.Union([t.Literal("PAID"), t.Literal("FAILED")]),
+        order_id: t.String({ minLength: 1 }),
+        status_code: t.String({ minLength: 1 }),
+        gross_amount: t.String({ minLength: 1 }),
+        transaction_status: t.String({ minLength: 1 }),
+        signature_key: t.String({ minLength: 1 }),
       }),
     },
   );

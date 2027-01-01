@@ -109,6 +109,27 @@ export default function MyBookingsPage() {
     }
   };
 
+  const handlePayBooking = async (bookingId: string) => {
+    const res = await fetch("http://localhost:3000/payments", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ bookingId }),
+    });
+
+    const data = await res.json();
+    console.log(res.status);
+    console.log(data);
+
+    if (res.ok) {
+      if (data?.payment?.paymentUrl) {
+        window.location.href = data.payment.paymentUrl;
+      }
+    }
+  };
+
   return (
     <main className="mx-auto max-w-[1280px] px-8 py-10">
       <h1 className="font-display text-[32px] font-bold leading-[38px] tracking-[-0.8px]">
@@ -173,17 +194,30 @@ export default function MyBookingsPage() {
                 <p className="text-[15px] font-semibold tabular-nums text-black">
                   {formatRupiah(booking.totalPrice)}
                 </p>
-                {booking.status !== "CANCELLED" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleCancelBooking(booking.id);
-                    }}
-                    className="cursor-pointer rounded-[2px] border border-[#E5E5E5] bg-white px-3 py-1.5 text-[12px] font-medium text-black transition-colors duration-[120ms] ease-out hover:border-black"
-                  >
-                    Cancel
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {booking.status !== "CANCELLED" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCancelBooking(booking.id);
+                      }}
+                      className="cursor-pointer rounded-[2px] border border-[#E5E5E5] bg-white px-3 py-1.5 text-[12px] font-medium text-black transition-colors duration-[120ms] ease-out hover:border-black"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {booking.status === "PENDING_PAYMENT" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handlePayBooking(booking.id);
+                      }}
+                      className="cursor-pointer rounded-[2px] bg-black px-3 py-1.5 text-[12px] font-medium text-white transition-colors duration-[120ms] ease-out hover:bg-[#111111]"
+                    >
+                      Pay now
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           ))}
