@@ -109,6 +109,7 @@ model Payment {
   amount     Int
   status     PaymentStatus @default(PENDING)
   externalId String        @unique
+  paymentUrl String?
   paidAt     DateTime?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt

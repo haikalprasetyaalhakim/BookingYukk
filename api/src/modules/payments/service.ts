@@ -8,6 +8,7 @@ const paymentSelect = {
   status: true,
   createdAt: true,
   paidAt: true,
+  paymentUrl: true,
   booking: {
     select: {
       id: true,
@@ -52,87 +53,112 @@ export async function createPayment({ bookingId, userId }: CreatePaymentInput) {
       bookingId: booking.id,
       status: "PENDING",
     },
-    select: {
-      id: true,
-    },
+    select: paymentSelect,
   });
 
   if (existingPending) {
-    return { ok: false as const, reason: "PAYMENT_ALREADY_PENDING" as const };
+    return {
+      ok: true as const,
+      payment: existingPending,
+      reused: true as const,
+    };
   }
 
-  const externalId = `PAY-SIM-${crypto.randomUUID()}`;
+  const externalId = `PAY-${crypto.randomUUID()}`;
+
+  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const encodedKey = Buffer.from(`${serverKey}`).toString("base64");
+
+  const res = await fetch(
+    "https://app.sandbox.midtrans.com/snap/v1/transactions",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Basic ${encodedKey}`,
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: externalId,
+          gross_amount: booking.totalPrice,
+        },
+      }),
+    },
+  );
+
+  const midtransData = (await res.json()) as {
+    token: string;
+    redirect_url: string;
+  };
 
   const payment = await prisma.payment.create({
     data: {
       bookingId: booking.id,
       amount: booking.totalPrice,
       externalId,
+      paymentUrl: midtransData.redirect_url,
     },
     select: paymentSelect,
   });
 
-  return { ok: true as const, payment };
+  return { ok: true as const, payment, reused: false as const };
 }
 
-type HandlePaymentWebhook = {
-  externalId: string;
-  status: "PAID" | "FAILED";
-};
-
-export async function handlePaymentWebhook({
-  externalId,
-  status,
-}: HandlePaymentWebhook) {
+export async function updatePaymentStatusByExternalId(
+  externalId: string,
+  gross_amount: string,
+  targetStatus: "PAID" | "FAILED",
+) {
   return prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<
-      {
-        id: string;
-        bookingId: string;
-        status: "PENDING" | "PAID" | "FAILED";
-      }[]
-    >`
-    SELECT id, "bookingId", status
-    FROM payments
-    WHERE "externalId" = ${externalId}
-    FOR UPDATE
-    `;
+    const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
+  SELECT id
+  FROM payments
+  WHERE "externalId" = ${externalId}
+  FOR UPDATE
+  `;
 
-    const existing = rows[0];
+    const lockedRow = lockedRows[0];
+    if (!lockedRow) {
+      return { ok: false as const, reason: "NOT_FOUND" as const };
+    }
+
+    const existing = await tx.payment.findUnique({
+      where: { id: lockedRow.id },
+      select: paymentSelect,
+    });
 
     if (!existing) {
       return { ok: false as const, reason: "NOT_FOUND" as const };
     }
 
     if (existing.status !== "PENDING") {
-      const currentPayment = await tx.payment.findUnique({
-        where: { id: existing.id },
-        select: paymentSelect,
-      });
-
-      if (!currentPayment) {
-        return { ok: false as const, reason: "NOT_FOUND" as const };
-      }
-
-      return { ok: true as const, payment: currentPayment };
+      return {
+        ok: true as const,
+        payment: existing,
+        alreadyProcessed: true as const,
+      };
     }
 
-    if (status === "PAID") {
-      await tx.booking.update({
-        where: { id: existing.bookingId },
-        data: { status: "CONFIRMED" },
-      });
+    const paidAmount = Number(gross_amount);
+    if (!Number.isFinite(paidAmount) || paidAmount !== existing.amount) {
+      return { ok: false as const, reason: "AMOUNT_MISMATCH" as const };
     }
+
+    await tx.booking.update({
+      where: { id: existing.bookingId },
+      data: { status: targetStatus === "PAID" ? "CONFIRMED" : "CANCELLED" },
+    });
 
     const payment = await tx.payment.update({
       where: { id: existing.id },
-      data: {
-        status,
-        paidAt: status === "PAID" ? new Date() : null,
-      },
+      data:
+        targetStatus === "PAID"
+          ? { status: "PAID", paidAt: new Date() }
+          : { status: "FAILED" },
       select: paymentSelect,
     });
 
-    return { ok: true as const, payment };
+    return { ok: true as const, payment, alreadyProcessed: false as const };
   });
 }
